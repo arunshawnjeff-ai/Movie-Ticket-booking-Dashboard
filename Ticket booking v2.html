@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Movie Ticket Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #db8cf0;
+    margin: 15px;
+}
+h1 { text-align: center; color: #1e40af; }
+.container {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr 1.3fr;
+    gap: 14px;
+}
+.card {
+    background: white;
+    padding: 14px;
+    border-radius: 10px;
+}
+label { font-weight: 600; display:block; margin-top:6px; }
+select, input {
+    width: 100%;
+    padding: 6px;
+    margin-top: 4px;
+}
+button {
+    width: 100%;
+    padding: 8px;
+    margin-top: 8px;
+    font-weight: bold;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+.book-btn { background:#22c55e; }
+.export-btn { background:#2563eb; }
+.clear-btn { background:#ef4444; }
+.food-grid {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 6px;
+    align-items: center;
+}
+.stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.stat {
+    background: #e0f2fe;
+    padding: 10px;
+    text-align: center;
+}
+canvas { max-height: 220px; }
+</style>
+</head>
+
+<body>
+
+<h1>🎬 Movie Ticket Booking Dashboard</h1>
+
+<div class="container">
+
+<!-- BOOKING -->
+<div class="card">
+<h2>Book Tickets</h2>
+
+<label>Movie</label>
+<select id="movie">
+<option value="Avengers">Avengers (₹150)</option>
+<option value="Inception">Inception (₹175)</option>
+<option value="Interstellar">Interstellar (₹200)</option>
+</select>
+
+<label>Show</label>
+<select id="show">
+<option value="Morning">Morning</option>
+<option value="Afternoon">Afternoon</option>
+<option value="Night">Night</option>
+</select>
+
+<label>No. of Tickets</label>
+<input type="number" id="tickets" min="1" value="1">
+
+<label>Food Items</label>
+
+<div class="food-grid">
+<input type="checkbox" id="popcorn">
+<label>🍿 Popcorn (₹150)</label>
+<input type="number" id="popQty" min="0" value="0">
+</div>
+
+<div class="food-grid">
+<input type="checkbox" id="burger">
+<label>🍔 Burger (₹250)</label>
+<input type="number" id="burgerQty" min="0" value="0">
+</div>
+
+<button class="book-btn" onclick="placeOrder()">Book Tickets</button>
+<button class="export-btn" onclick="exportCSV()">Export CSV (Excel)</button>
+<button class="clear-btn" onclick="clearAllData()">Clear All Data</button>
+</div>
+
+<!-- STATS -->
+<div class="card">
+<h2>Statistics</h2>
+<div class="stats">
+<div class="stat"><h3 id="orders">0</h3>Orders</div>
+<div class="stat"><h3 id="totalTickets">0</h3>Tickets</div>
+<div class="stat"><h3 id="earnings">₹0</h3>Revenue</div>
+<div class="stat"><h3 id="avgOrder">₹0</h3>Avg Order</div>
+</div>
+
+<h3 style="text-align:center;">🍿 Food Revenue</h3>
+<canvas id="foodRevenueChart"></canvas>
+</div>
+
+<!-- CHARTS -->
+<div class="card">
+<h2>Ticket Distribution</h2>
+<canvas id="movieChart"></canvas>
+<br>
+<canvas id="showChart"></canvas>
+</div>
+
+</div>
+
+<script>
+let totalOrders = 0;
+let totalTicketsCount = 0;   // ✅ FIXED
+let totalEarnings = 0;
+let bookingLogs = [];
+
+const moviePrices = { Avengers:150, Inception:175, Interstellar:200 };
+const foodPrices = { popcorn:150, burger:250 };
+
+let foodRevenue = { popcorn:0, burger:0 };
+let movieCount = { Avengers:0, Inception:0, Interstellar:0 };
+let showCount = { Morning:0, Afternoon:0, Night:0 };
+
+const movieChart = new Chart(document.getElementById("movieChart"), {
+    type:"pie",
+    data:{ labels:Object.keys(movieCount), datasets:[{ data:Object.values(movieCount) }] },
+    options:{ plugins:{ title:{ display:true, text:"🎬 Movie-wise Ticket Distribution" } } }
+});
+
+const showChart = new Chart(document.getElementById("showChart"), {
+    type:"pie",
+    data:{ labels:Object.keys(showCount), datasets:[{ data:Object.values(showCount) }] },
+    options:{ plugins:{ title:{ display:true, text:"⏰ Show-wise Ticket Distribution" } } }
+});
+
+const foodRevenueChart = new Chart(document.getElementById("foodRevenueChart"), {
+    type:"pie",
+    data:{ labels:["Popcorn","Burger"], datasets:[{ data:[0,0] }] },
+    options:{ plugins:{ title:{ display:true, text:"🍿 Food Revenue Split" } } }
+});
+
+function placeOrder() {
+    const movie = document.getElementById("movie").value;
+    const show = document.getElementById("show").value;
+    const tickets = parseInt(document.getElementById("tickets").value);
+
+    if (tickets < 1) { alert("Select at least 1 ticket"); return; }
+
+    const ticketPrice = moviePrices[movie];
+    const ticketCost = ticketPrice * tickets;
+
+    const popQty = document.getElementById("popcorn").checked
+        ? parseInt(document.getElementById("popQty").value) || 0 : 0;
+    const burgerQty = document.getElementById("burger").checked
+        ? parseInt(document.getElementById("burgerQty").value) || 0 : 0;
+
+    const popcornCost = popQty * foodPrices.popcorn;
+    const burgerCost = burgerQty * foodPrices.burger;
+    const totalFoodCost = popcornCost + burgerCost;
+    const grandTotal = ticketCost + totalFoodCost;
+
+    totalOrders++;
+    totalTicketsCount += tickets;   // ✅ FIXED
+    totalEarnings += grandTotal;
+
+    movieCount[movie] += tickets;
+    showCount[show] += tickets;
+    foodRevenue.popcorn += popcornCost;
+    foodRevenue.burger += burgerCost;
+
+    bookingLogs.push({
+        Date: new Date().toISOString().replace("T"," ").slice(0,19),
+        Movie: movie, Show: show, Tickets: tickets,
+        Ticket_Price: ticketPrice, Ticket_Cost: ticketCost,
+        Popcorn_Qty: popQty, Popcorn_Cost: popcornCost,
+        Burger_Qty: burgerQty, Burger_Cost: burgerCost,
+        Total_Food_Cost: totalFoodCost, Grand_Total: grandTotal
+    });
+
+    document.getElementById("orders").innerText = totalOrders;
+    document.getElementById("totalTickets").innerText = totalTicketsCount; // ✅ FIXED
+    document.getElementById("earnings").innerText = "₹" + totalEarnings;
+    document.getElementById("avgOrder").innerText =
+        "₹" + Math.round(totalEarnings / totalOrders);
+
+    movieChart.data.datasets[0].data = Object.values(movieCount);
+    showChart.data.datasets[0].data = Object.values(showCount);
+    foodRevenueChart.data.datasets[0].data = Object.values(foodRevenue);
+
+    movieChart.update();
+    showChart.update();
+    foodRevenueChart.update();
+
+    alert(`Booking Confirmed\nTicket ₹${ticketCost}\nFood ₹${totalFoodCost}\nTotal ₹${grandTotal}`);
+}
+
+function exportCSV() {
+    if (bookingLogs.length === 0) { alert("No data to export"); return; }
+    const headers = Object.keys(bookingLogs[0]);
+    let csv = headers.join(",") + "\n";
+    bookingLogs.forEach(row => {
+        csv += headers.map(h => `"${row[h]}"`).join(",") + "\n";
+    });
+    const blob = new Blob([csv], { type:"text/csv" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "Movie_Booking_Data.csv";
+    link.click();
+}
+
+function clearAllData() {
+    if (confirm("Clear all data?")) location.reload();
+}
+</script>
+
+</body>
+</html>
